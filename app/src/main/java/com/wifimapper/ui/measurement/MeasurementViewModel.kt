@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.wifimapper.model.GroupedSsidNetwork
 import com.wifimapper.model.ScannedNetwork
 import com.wifimapper.service.WifiDisabledException
 import com.wifimapper.service.WifiScanner
@@ -16,10 +17,18 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+enum class ScanViewMode {
+    BY_SSID,
+    BY_BSSID,
+}
+
 data class MeasurementUiState(
     val isScanning: Boolean = false,
     val networks: List<ScannedNetwork> = emptyList(),
-    val networkCount: Int = 0,
+    val groupedNetworks: List<GroupedSsidNetwork> = emptyList(),
+    val viewMode: ScanViewMode = ScanViewMode.BY_SSID,
+    val apCount: Int = 0,
+    val ssidCount: Int = 0,
     val lastScanAt: Instant? = null,
     val lastScanFormatted: String = "—",
     val errorMessage: String? = null,
@@ -54,11 +63,14 @@ class MeasurementViewModel(
                 result.fold(
                     onSuccess = { outcome ->
                         val now = Instant.now()
+                        val grouped = WifiScanner.groupBySsid(outcome.networks)
                         _uiState.update {
                             it.copy(
                                 isScanning = false,
                                 networks = outcome.networks,
-                                networkCount = outcome.networks.size,
+                                groupedNetworks = grouped,
+                                apCount = outcome.networks.size,
+                                ssidCount = grouped.size,
                                 lastScanAt = now,
                                 lastScanFormatted = timeFormatter.format(now),
                                 infoMessage = buildInfoMessage(outcome.usedCachedResults),
@@ -82,6 +94,10 @@ class MeasurementViewModel(
         }
     }
 
+    fun setViewMode(mode: ScanViewMode) {
+        _uiState.update { it.copy(viewMode = mode) }
+    }
+
     fun onPermissionsDenied() {
         _uiState.update {
             it.copy(
@@ -93,7 +109,7 @@ class MeasurementViewModel(
     private fun buildInfoMessage(usedCachedResults: Boolean): String? {
         return when {
             usedCachedResults ->
-                "Scan limitado pelo Android. Exibindo último resultado disponível."
+                "Scan limitado pelo Android. Exibindo último resultado disponível do cache do sistema."
             else -> null
         }
     }

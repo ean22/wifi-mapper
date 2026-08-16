@@ -115,36 +115,40 @@ cd "/home/eduardo-alves-nunes/Documents/wifi mapper cursor"
 ./gradlew installDebug   # requer dispositivo conectado
 ```
 
-## Teste da Etapa 0
+## Teste da Etapa 1 — Scanner de redes Wi-Fi
 
-### Funcionalidade implementada
+### Funcionalidades implementadas
 
-- Projeto Android configurado com Gradle, Compose e Navigation.
-- Entidades de domínio definidas (`WiFiMeasurement`, `MeasurementSession`, `WiFiNetwork`).
-- Navegação entre as 5 áreas principais com placeholders.
-- Tela inicial confirmando que o app está funcionando.
+- **Solicitação e gestão de permissões:** `ACCESS_FINE_LOCATION` e `NEARBY_WIFI_DEVICES` (Android 13+).
+- **Scanner Wi-Fi:** varredura em tempo real com recepção via `BroadcastReceiver`.
+- **Extração de largura de banda e canal:** detecção de 20 MHz, 40 MHz, 80 MHz, 160 MHz, 80+80 MHz e 320 MHz, além de identificação da banda (2.4 GHz, 5 GHz, 6 GHz).
+- **Estratégia para múltiplos BSSIDs com mesmo SSID:**
+  - Preservação total de todos os BSSIDs e seus atributos individuais.
+  - **Modo por Rede (SSID):** agrupa todos os APs sob o mesmo SSID, calcula o melhor dBm da rede e permite expandir para visualizar cada AP individual.
+  - **Modo por AP (BSSID):** lista detalhada de cada Access Point individualmente (ideal para análise de repetidores, nós mesh e APs).
+- **Diagnóstico do scan:** contagem de redes únicas (SSID), total de Access Points (BSSID), horário exato do último scan e aviso de limitação/throttling do Android.
+- **Tratamento de casos especiais:** detecção de SSIDs ocultos/anônimos e tratamento quando o Wi-Fi está desligado.
 
 ### Como testar
 
-1. Abra o aplicativo no dispositivo/emulador.
-2. Verifique a tela inicial com título **WiFi Mapper** e card **Etapa 0 concluída**.
-3. Toque em **Explorar estrutura do app**.
-4. Navegue pelas abas inferiores: Medição, Mapa, Redes, Heatmap, Exportação.
-5. Confirme que cada tela exibe seu placeholder com a etapa prevista.
+1. Abra o aplicativo em um dispositivo físico com Wi-Fi ativado.
+2. Na aba **Medição**, toque em **Escanear redes**.
+3. Se solicitado, conceda as permissões de localização / dispositivos próximos.
+4. Aguarde a conclusão do escaneamento.
+5. No card de **Diagnóstico**, confira a contagem de Redes (SSID), Access Points (BSSID) e horário do scan.
+6. Alterne entre os botões **Por Rede (SSID)** e **Por AP (BSSID)**:
+   - No modo **Por Rede (SSID)**: toque em uma rede com múltiplos APs para expandir e verificar cada BSSID associado com seu respectivo sinal e largura de banda.
+   - No modo **Por AP (BSSID)**: confira as tags com Banda (ex: `5 GHz`), Largura (ex: `80 MHz`) e Frequência (ex: `5180 MHz`).
+7. Teste também com o Wi-Fi desligado para verificar a mensagem amigável de erro.
 
 ### Resultado esperado
 
-- App abre sem crash.
-- Tela inicial mostra status "funcionando".
-- Bottom navigation alterna entre as 5 telas placeholder.
-- Nenhuma funcionalidade de Wi-Fi, GPS ou mapa está ativa ainda.
+- As redes Wi-Fi ao alcance são listadas com seus respectivos níveis de sinal em dBm.
+- A largura de banda de cada canal é exibida corretamente.
+- Redes com múltiplos APs são agrupadas no modo SSID pelo melhor dBm, sem perda dos BSSIDs individuais.
+- O modo BSSID exibe cada ponto de acesso individualmente.
 
-### Possíveis problemas
+### Próxima etapa
 
-- **Gradle sync falha:** verifique JDK 17+ e conexão com internet na primeira sincronização.
-- **SDK não encontrado:** configure `local.properties` com `sdk.dir=/caminho/para/Android/Sdk`.
-- **Emulador lento:** prefira dispositivo físico para testes futuros de GPS/Wi-Fi.
+**Etapa 2 — Obtenção da localização GPS:** captura de latitude, longitude, precisão e horário de atualização.
 
-## Próxima etapa
-
-**Etapa 1 — Scanner de redes Wi-Fi:** permissões, scan e lista de redes com SSID, BSSID e dBm.

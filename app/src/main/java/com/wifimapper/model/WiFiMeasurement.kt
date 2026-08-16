@@ -11,7 +11,10 @@ data class WiFiMeasurement(
     val ssid: String,
     val bssid: String?,
     val dbm: Int,
+    val frequencyMhz: Int? = null,
+    val channelWidth: String? = null,
     val latitude: Double,
     val longitude: Double,
     val timestamp: Instant = Instant.now(),
 )
+
