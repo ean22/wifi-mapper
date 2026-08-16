@@ -21,12 +21,16 @@ import com.wifimapper.ui.map.MapScreen
 import com.wifimapper.ui.measurement.MeasurementScreen
 import com.wifimapper.ui.networks.NetworksScreen
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.wifimapper.ui.measurement.MeasurementViewModel
+
 @Composable
 fun WiFiMapperNavHost() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute != AppScreen.Home.route
+    val sharedMeasurementViewModel: MeasurementViewModel = viewModel()
 
     Scaffold(
         bottomBar = {
@@ -66,8 +70,8 @@ fun WiFiMapperNavHost() {
                     },
                 )
             }
-            composable(AppScreen.Measurement.route) { MeasurementScreen() }
-            composable(AppScreen.Map.route) { MapScreen() }
+            composable(AppScreen.Measurement.route) { MeasurementScreen(viewModel = sharedMeasurementViewModel) }
+            composable(AppScreen.Map.route) { MapScreen(viewModel = sharedMeasurementViewModel) }
             composable(AppScreen.Networks.route) { NetworksScreen() }
             composable(AppScreen.Heatmap.route) { HeatmapScreen() }
             composable(AppScreen.Export.route) { ExportScreen() }
