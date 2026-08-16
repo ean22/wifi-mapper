@@ -273,9 +273,84 @@ cd "/home/eduardo-alves-nunes/Documents/wifi mapper cursor"
 
 ---
 
-### Próxima etapa
+---
 
-**Etapa 9 — Seleção das redes:** tela listando todos os SSIDs/BSSIDs coletados na sessão para escolha dos mapas de calor a serem gerados.
+## Teste da Etapa 14 — Exportação das Medições em JSON
+
+### Funcionalidades implementadas
+
+- **Serializador JSON Estruturado (`JsonExporter`):** Gera o arquivo JSON no padrão exato com objeto `session` e array `networks` agrupado por SSID com BSSIDs, coordenadas, dBm, largura de banda, frequência e timestamps.
+- **Compartilhamento Nativo:** Compartilhamento do arquivo `.json` via `Intent.ACTION_SEND` e `FileProvider` (compatível com Google Drive, WhatsApp, E-mail e gerenciadores de arquivos).
+- **Prévia na Tela:** Exibição com destaque tipográfico da estrutura do JSON diretamente na aba **Exportação**.
+
+### Como testar
+
+1. Abra a aba **Exportação**.
+2. Selecione a sessão desejada no topo.
+3. Observe a prévia do JSON formatado com a sessão e as medições agrupadas por SSID.
+4. Toque no botão **EXPORTAR E COMPARTILHAR JSON**.
+5. Escolha o app de destino ou salve no armazenamento.
+6. Abra o arquivo `.json` gerado para verificar se é válido e contém todos os dados.
+
+---
+
+## Teste da Etapa 9 — Seleção das Redes
+
+### Funcionalidades implementadas
+
+- **Listagem de SSIDs da Sessão (`NetworksScreen`):** Apresenta cada SSID com quantidade de medições, faixa de dBm (mínimo e máximo) e total de Access Points (BSSIDs).
+- **Seleção Dinâmica:** Botões **Marcar Todas**, **Desmarcar** e checkboxes individuais por rede.
+
+### Como testar
+
+1. Abra a aba **Redes**.
+2. Verifique a lista de SSIDs da sessão ativa com suas métricas.
+3. Alterne checkboxes ou use os botões **Marcar Todas** / **Desmarcar** e confira a contagem de redes selecionadas no topo.
+
+---
+
+## Teste da Etapa 10 — Definição das Classes de dBm
+
+### Funcionalidades implementadas
+
+- **Limiares Customizáveis (`DbmThresholds`):**
+  - Excelente: ≥ -50 dBm
+  - Bom: -50 a -60 dBm
+  - Regular: -60 a -70 dBm
+  - Fraco: -70 a -80 dBm
+  - Muito fraco: < -80 dBm
+- **Modal de Ajuste:** Sliders interativos para personalizar os limiares e botão **Padrão** para restauração.
+
+### Como testar
+
+1. Na aba **Redes**, toque em **Classes dBm**.
+2. Ajuste os sliders de limiar e toque em **Salvar**.
+3. Toque novamente e selecione **Padrão** para restaurar os valores de fábrica.
+
+---
+
+## Teste da Etapa 11 — Geração do Mapa de Calor (Heatmap Engine)
+
+### Funcionalidades implementadas
+
+- **Renderização Nativa sobre OpenStreetMap (`HeatmapOverlay`):** Interpolação de calor com gradientes radiais ponderados por intensidade de sinal sobre o mapa OSMDroid.
+- **Camadas Monocromáticas com Transparência:** Cada SSID possui sua própria layer de calor com transparência ajustável para visualização nítida das ruas e fundo do mapa.
+- **Legenda de dBm:** Cores padronizadas por classes de intensidade de sinal.
+- **Painel de Controle:** Ativar/desativar camadas individuais e ajustar a opacidade (10% a 100%).
+
+### Como testar
+
+1. Abra a aba **Heatmap**.
+2. Observe as manchas de calor geradas para as redes com medições sobre o OpenStreetMap.
+3. No painel inferior, confira a legenda de cores e ajuste a barra de **Opacidade** de uma camada: verifique que a transparência sobre o mapa atualiza imediatamente.
+4. Toque no botão de mira para centralizar o mapa no centro geográfico das medições.
+
+---
+
+### Próximas etapas
+
+**Etapa 12 (Controle de layers)**, **Etapa 13 (Legenda)**, **Etapas 15 e 16 (Exportação em PDF)**.
+
 
 
 
