@@ -1,6 +1,10 @@
 package com.wifimapper.ui.heatmap
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,20 +24,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -50,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,6 +79,7 @@ fun HeatmapScreen(
     val context = LocalContext.current
     var sessionDropdownExpanded by remember { mutableStateOf(false) }
     var layersPanelExpanded by remember { mutableStateOf(true) }
+    var isBottomPanelVisible by remember { mutableStateOf(true) }
 
     val mapView = remember {
         Configuration.getInstance().userAgentValue = context.packageName
@@ -183,177 +193,227 @@ fun HeatmapScreen(
             },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 16.dp, bottom = 220.dp),
+                .padding(end = 16.dp, bottom = if (isBottomPanelVisible) 240.dp else 80.dp),
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.primary,
         ) {
             Icon(Icons.Default.MyLocation, contentDescription = "Centralizar Heatmap")
         }
 
-        // Painel Inferior: Modos de Visualização, Legenda de dBm & Controle de Layers
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-                .align(Alignment.BottomCenter),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-            ),
-            shape = RoundedCornerShape(14.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                // Seletor de Modo de Visualização (4 Modos)
-                Text(
-                    text = "Modo de Visualização",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+        // Botão Flutuante para Restaurar o Painel quando estiver ocultado
+        if (!isBottomPanelVisible) {
+            ExtendedFloatingActionButton(
+                onClick = { isBottomPanelVisible = true },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                icon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                text = { Text("Exibir Controles e Modos", fontWeight = FontWeight.SemiBold) },
+            )
+        }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    HeatmapVisualizationMode.values().forEach { mode ->
-                        FilterChip(
-                            selected = uiState.visualizationMode == mode,
-                            onClick = { viewModel.setVisualizationMode(mode) },
-                            label = {
-                                Text(
-                                    text = mode.title,
-                                    style = MaterialTheme.typography.labelMedium,
+        // Painel Inferior: Modos de Visualização, Legenda de dBm & Controle de Layers (Etapa 11, 12 e 13)
+        AnimatedVisibility(
+            visible = isBottomPanelVisible,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                ),
+                shape = RoundedCornerShape(14.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    // Header do Painel com botão de Minimizar/Ocultar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Modo de Visualização",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Ocultar",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { isBottomPanelVisible = false }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                            IconButton(
+                                onClick = { isBottomPanelVisible = false },
+                                modifier = Modifier.size(24.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Ocultar Painel",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
+                            }
+                        }
+                    }
+
+                    // Seletor de Modo de Visualização (4 Modos)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        HeatmapVisualizationMode.values().forEach { mode ->
+                            FilterChip(
+                                selected = uiState.visualizationMode == mode,
+                                onClick = { viewModel.setVisualizationMode(mode) },
+                                label = {
+                                    Text(
+                                        text = mode.title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                            )
+                        }
+                    }
+
+                    // Slider contextual para Grid Hexagonal com Interpolação (1m a 20m)
+                    AnimatedVisibility(visible = uiState.visualizationMode == HeatmapVisualizationMode.HEXAGON_GRID) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Raio dos hexágonos (com interpolação):",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "${uiState.hexagonRadiusMeters.toInt()} metros",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Slider(
+                                value = uiState.hexagonRadiusMeters.toFloat(),
+                                onValueChange = { viewModel.setHexagonRadiusMeters(it.toDouble()) },
+                                valueRange = 1f..20f,
+                                steps = 18,
+                                modifier = Modifier.height(26.dp),
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+
+                    // Cabeçalho colapsável da Legenda & Camadas
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { layersPanelExpanded = !layersPanelExpanded }
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Layers,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Legenda & Camadas (${uiState.layers.count { it.isVisible }}/${uiState.layers.size} ativas)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+
+                        Icon(
+                            imageVector = if (layersPanelExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
                         )
                     }
-                }
 
-                // Slider contextual para Grid Hexagonal (1m a 20m)
-                AnimatedVisibility(visible = uiState.visualizationMode == HeatmapVisualizationMode.HEXAGON_GRID) {
-                    Column(
+                    // Legenda de Cores de Sinal (Etapa 11 e 13)
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Raio dos hexágonos:",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = "${uiState.hexagonRadiusMeters.toInt()} metros",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        Slider(
-                            value = uiState.hexagonRadiusMeters.toFloat(),
-                            onValueChange = { viewModel.setHexagonRadiusMeters(it.toDouble()) },
-                            valueRange = 1f..20f,
-                            steps = 18,
-                            modifier = Modifier.height(26.dp),
-                        )
-                    }
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-
-                // Cabeçalho colapsável da Legenda & Camadas
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { layersPanelExpanded = !layersPanelExpanded }
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Layers,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Legenda & Camadas de Redes",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-
-                    Icon(
-                        imageVector = if (layersPanelExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = null,
-                    )
-                }
-
-                // Legenda de Cores de Sinal (Etapa 11)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    SignalGrade.values().forEach { grade ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                modifier = Modifier.size(8.dp),
-                                shape = CircleShape,
-                                color = grade.composeColor,
-                            ) {}
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = grade.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                AnimatedVisibility(visible = layersPanelExpanded) {
-                    Column(modifier = Modifier.padding(top = 4.dp)) {
-                        HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp))
-
-                        if (uiState.layers.isNotEmpty()) {
-                            LazyColumn(
-                                modifier = Modifier.height(130.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                items(
-                                    items = uiState.layers,
-                                    key = { it.ssid },
-                                ) { layer ->
-                                    HeatmapLayerItem(
-                                        layer = layer,
-                                        onToggleVisibility = { viewModel.toggleLayerVisibility(layer.ssid) },
-                                        onOpacityChange = { viewModel.setLayerOpacity(layer.ssid, it) },
-                                    )
-                                }
+                        SignalGrade.values().forEach { grade ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    modifier = Modifier.size(8.dp),
+                                    shape = CircleShape,
+                                    color = grade.composeColor,
+                                ) {}
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = grade.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        } else {
-                            Text(
-                                text = "Nenhuma rede com medições para gerar visualização.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp),
-                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = layersPanelExpanded) {
+                        Column(modifier = Modifier.padding(top = 4.dp)) {
+                            HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp))
+
+                            if (uiState.layers.isNotEmpty()) {
+                                LazyColumn(
+                                    modifier = Modifier.height(130.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    items(
+                                        items = uiState.layers,
+                                        key = { it.ssid },
+                                    ) { layer ->
+                                        HeatmapLayerItem(
+                                            layer = layer,
+                                            onToggleVisibility = { viewModel.toggleLayerVisibility(layer.ssid) },
+                                            onOpacityChange = { viewModel.setLayerOpacity(layer.ssid, it) },
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = "Nenhuma rede com medições para gerar visualização.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -368,6 +428,9 @@ private fun HeatmapLayerItem(
     onToggleVisibility: () -> Unit,
     onOpacityChange: (Int) -> Unit,
 ) {
+    val minDbm = layer.measurements.minOfOrNull { it.dbm } ?: 0
+    val maxDbm = layer.measurements.maxOfOrNull { it.dbm } ?: 0
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
@@ -389,11 +452,18 @@ private fun HeatmapLayerItem(
                         modifier = Modifier.size(24.dp).padding(end = 4.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = layer.ssid,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
+                    Column {
+                        Text(
+                            text = layer.ssid,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Sinal: $maxDbm a $minDbm dBm",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
 
                 Text(

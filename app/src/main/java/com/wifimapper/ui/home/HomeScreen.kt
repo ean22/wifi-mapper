@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,6 +28,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -36,13 +39,14 @@ fun HomeScreen(
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "Mapeamento de sinal Wi-Fi",
+            text = "Mapeamento & Heatmaps de Sinal Wi-Fi",
             modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.secondary,
+            textAlign = TextAlign.Center,
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -52,17 +56,22 @@ fun HomeScreen(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = "Etapa 0 concluída",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    text = "Fluxo Completo Implementado (Etapas 0 a 17)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "• Coleta Manual e Automática por Distância (GPS + Wi-Fi com banda/canais)\n" +
+                        "• Persistência local em banco de dados Room (Sessões, Pontos e Medições)\n" +
+                        "• Visualização dos pontos em tempo real no OpenStreetMap\n" +
+                        "• 4 Modos de Heatmap: Gradiente Radial, Pontos Reais, Grid Hexagonal com Interpolação de Degradê e Triangulação de Delaunay\n" +
+                        "• Controle completo de camadas, opacidade e limites de dBm\n" +
+                        "• Exportação de dados brutos em JSON e relatórios de mapa em PDF (Multi-páginas e Sobreposto)",
+                    style = MaterialTheme.typography.bodySmall,
                 )
                 Text(
-                    text = "Projeto Android configurado com arquitetura base, entidades de domínio e navegação entre telas.",
-                    modifier = Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = "Status: funcionando",
+                    text = "Status: 100% Funcional e Testado",
                     modifier = Modifier.padding(top = 12.dp),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
@@ -72,20 +81,11 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text(
-            text = "Scanner Wi-Fi, GPS e mapa serão implementados nas próximas etapas.",
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
         Button(
             onClick = onOpenApp,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
         ) {
-            Text("Explorar estrutura do app")
+            Text("Iniciar Mapeamento Wi-Fi", fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -63,22 +63,34 @@ class VisualizationModesTest {
         assertEquals(1, cells.size)
         val cell = cells.first()
         assertEquals(3, cell.measurementCount)
+        assertFalse(cell.isInterpolated)
         // Média de -40, -50, -60 = -50
         assertEquals(-50, cell.avgDbm)
         assertEquals(6, cell.vertices.size)
     }
 
     @Test
-    fun testHexagonGridHelper_distinctCells() {
-        // Duas medições a ~200 metros de distância
-        val m1 = createMeasurement(id = 1, dbm = -45, lat = -23.550000, lon = -46.633000)
-        val m2 = createMeasurement(id = 2, dbm = -75, lat = -23.552000, lon = -46.633000)
+    fun testHexagonGridHelper_interpolationBetweenPoints() {
+        // Ponto 1 (-10 dBm) e Ponto 2 (-60 dBm) separados por ~50 metros
+        val m1 = createMeasurement(id = 1, dbm = -10, lat = -23.550000, lon = -46.633000)
+        val m2 = createMeasurement(id = 2, dbm = -60, lat = -23.550450, lon = -46.633000)
 
+        // Raio pequeno (5m) cria vários hexágonos intermediários interpolados
         val cells = HexagonGridHelper.computeGrid(listOf(m1, m2), hexagonRadiusMeters = 5.0)
 
-        assertEquals(2, cells.size)
-        assertTrue(cells.any { it.avgDbm == -45 && it.measurementCount == 1 })
-        assertTrue(cells.any { it.avgDbm == -75 && it.measurementCount == 1 })
+        // Deve haver os 2 medidos + os intermediários interpolados
+        assertTrue(cells.size > 2)
+
+        val measuredCells = cells.filter { !it.isInterpolated }
+        val interpolatedCells = cells.filter { it.isInterpolated }
+
+        assertEquals(2, measuredCells.size)
+        assertTrue(interpolatedCells.isNotEmpty())
+
+        // Verifica se os valores interpolados ficam no degradê entre -10 e -60
+        for (interCell in interpolatedCells) {
+            assertTrue(interCell.avgDbm in -60..-10)
+        }
     }
 
     @Test
