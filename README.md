@@ -2,7 +2,7 @@
 
 Aplicativo Android para mapeamento de intensidade de sinal Wi-Fi em posições geográficas.
 
-**Etapa atual:** 0 — Definição da arquitetura e projeto base.
+**Etapa atual:** 1 — Scanner de redes Wi-Fi.
 
 ## Arquitetura
 
