@@ -15,6 +15,7 @@ import com.wifimapper.model.MeasurementMode
 import com.wifimapper.model.ScannedNetwork
 import com.wifimapper.service.LocationDisabledException
 import com.wifimapper.service.LocationProvider
+import com.wifimapper.service.MeasurementTrackingService
 import com.wifimapper.service.NoLocationFixException
 import com.wifimapper.service.WifiDisabledException
 import com.wifimapper.service.WifiScanner
@@ -185,8 +186,8 @@ class MeasurementViewModel(
                 )
             }
 
-            // Modo Automático por Distância (Etapa 7)
-            if (_uiState.value.isAutoMeasuring && !_uiState.value.isMeasuring) {
+            // Se o serviço de segundo plano não estiver ativo e auto-medição estiver ativada na UI
+            if (_uiState.value.isAutoMeasuring && !MeasurementTrackingService.isRunning && !_uiState.value.isMeasuring) {
                 checkAndTriggerAutoMeasurement(loc, dist)
             }
         }
@@ -201,7 +202,7 @@ class MeasurementViewModel(
         }
     }
 
-    // --- Ações de Sessão (Etapa 4) ---
+    // --- Ações de Sessão ---
 
     fun createNewSession(
         name: String,
@@ -209,6 +210,9 @@ class MeasurementViewModel(
         minDistance: Double = 5.0,
     ) {
         viewModelScope.launch {
+            if (_uiState.value.isAutoMeasuring) {
+                stopAutoMeasurement()
+            }
             val newId = repository.createSession(
                 name = name,
                 mode = mode,
@@ -223,6 +227,7 @@ class MeasurementViewModel(
                     isAutoMeasuring = false,
                     finishedSummary = null,
                     infoMessage = "Sessão \"${newSession?.name}\" criada.",
+                    errorMessage = null,
                 )
             }
             newSession?.let { observeActiveSessionData(it.id) }
@@ -240,6 +245,7 @@ class MeasurementViewModel(
                 minDistanceMeters = session.minDistanceMeters,
                 finishedSummary = null,
                 infoMessage = "Sessão \"${session.name}\" selecionada.",
+                errorMessage = null,
             )
         }
         observeActiveSessionData(session.id)
@@ -268,14 +274,14 @@ class MeasurementViewModel(
         }
     }
 
-    // --- ETAPA 6: Modo Manual ("MEDIR AGORA") ---
+    // --- Modo Manual ("MEDIR AGORA") ---
 
     fun performManualMeasurement() {
         if (_uiState.value.isMeasuring) return
 
         val active = _uiState.value.activeSession
         if (active == null) {
-            createNewSession(name = "Sessão Automática", mode = MeasurementMode.MANUAL_BUTTON)
+            createNewSession(name = "Sessão Manual", mode = MeasurementMode.MANUAL_BUTTON)
             return
         }
 
@@ -293,12 +299,7 @@ class MeasurementViewModel(
                         performMeasurementWithLocation(location, isAuto = false)
                     },
                     onFailure = { error ->
-                        _uiState.update {
-                            it.copy(
-                                isMeasuring = false,
-                                errorMessage = formatErrorMessage(error),
-                            )
-                        }
+                        handleMeasurementFailure(error)
                     },
                 )
             }
@@ -321,44 +322,77 @@ class MeasurementViewModel(
                 scanResult.fold(
                     onSuccess = { outcome ->
                         viewModelScope.launch {
-                            val point = repository.recordPointWithMeasurements(
-                                sessionId = sessionId,
-                                location = location,
-                                scannedNetworks = outcome.networks,
-                            )
-                            val now = Instant.now()
-                            val grouped = WifiScanner.groupBySsid(outcome.networks)
-
-                            _uiState.update {
-                                it.copy(
-                                    isMeasuring = false,
-                                    lastScannedNetworks = outcome.networks,
-                                    lastGroupedNetworks = grouped,
-                                    lastScanFormatted = timeFormatter.format(now),
-                                    distanceSinceLastPoint = 0f,
-                                    infoMessage = if (isAuto) {
-                                        "[Auto] Ponto #${point.pointIndex}: ${outcome.networks.size} redes salvas no banco de dados."
-                                    } else {
-                                        "Medição realizada: ${outcome.networks.size} redes salvas no Ponto #${point.pointIndex}."
-                                    },
+                            try {
+                                val point = repository.recordPointWithMeasurements(
+                                    sessionId = sessionId,
+                                    location = location,
+                                    scannedNetworks = outcome.networks,
                                 )
+                                val now = Instant.now()
+                                val grouped = WifiScanner.groupBySsid(outcome.networks)
+
+                                _uiState.update {
+                                    it.copy(
+                                        isMeasuring = false,
+                                        lastScannedNetworks = outcome.networks,
+                                        lastGroupedNetworks = grouped,
+                                        lastScanFormatted = timeFormatter.format(now),
+                                        distanceSinceLastPoint = 0f,
+                                        infoMessage = if (isAuto) {
+                                            "[Auto] Ponto #${point.pointIndex}: ${outcome.networks.size} redes salvas no banco de dados."
+                                        } else {
+                                            "Medição realizada: ${outcome.networks.size} redes salvas no Ponto #${point.pointIndex}."
+                                        },
+                                    )
+                                }
+                            } catch (e: Exception) {
+                                handleMeasurementFailure(e)
                             }
                         }
                     },
                     onFailure = { error ->
-                        _uiState.update {
-                            it.copy(
-                                isMeasuring = false,
-                                errorMessage = formatErrorMessage(error),
-                            )
-                        }
+                        handleMeasurementFailure(error)
                     },
                 )
             }
         }
     }
 
-    // --- ETAPA 7: Modo Automático por Distância ---
+    // --- Finalização Automática da Sessão em Caso de Erro ---
+
+    private fun handleMeasurementFailure(error: Throwable) {
+        val session = _uiState.value.activeSession
+        val formattedError = formatErrorMessage(error)
+
+        _uiState.update {
+            it.copy(
+                isMeasuring = false,
+                isAutoMeasuring = false,
+                errorMessage = if (session != null && session.finishedAt == null) {
+                    "Sessão \"${session.name}\" finalizada automaticamente devido ao erro: $formattedError"
+                } else {
+                    formattedError
+                },
+            )
+        }
+
+        // Finaliza automaticamente a sessão no banco de dados
+        if (session != null && session.finishedAt == null) {
+            viewModelScope.launch {
+                stopAutoMeasurement()
+                repository.finishSession(session.id)
+                val updated = repository.getSessionById(session.id)
+                _uiState.update {
+                    it.copy(
+                        activeSession = updated,
+                        isSessionFinished = true,
+                    )
+                }
+            }
+        }
+    }
+
+    // --- Modo Automático por Distância com Serviço em Segundo Plano (Tela Bloqueada) ---
 
     fun startAutoMeasurement() {
         val active = _uiState.value.activeSession
@@ -376,9 +410,17 @@ class MeasurementViewModel(
             it.copy(
                 isAutoMeasuring = true,
                 errorMessage = null,
-                infoMessage = "Modo automático ativado: medição a cada ${_uiState.value.minDistanceMeters} metros.",
+                infoMessage = "Modo automático em segundo plano ativado (medição a cada ${_uiState.value.minDistanceMeters.toInt()}m com tela bloqueada).",
             )
         }
+
+        // Inicia o Foreground Service com WakeLock para manter leitura ativa com celular bloqueado
+        MeasurementTrackingService.startTracking(
+            context = getApplication(),
+            sessionId = active.id,
+            sessionName = active.name,
+            minDistance = _uiState.value.minDistanceMeters,
+        )
 
         // Se nenhum ponto foi registrado ainda, dispara primeira medição imediatamente
         if (_uiState.value.points.isEmpty()) {
@@ -389,6 +431,7 @@ class MeasurementViewModel(
     }
 
     fun stopAutoMeasurement() {
+        MeasurementTrackingService.stopTracking(getApplication())
         _uiState.update {
             it.copy(
                 isAutoMeasuring = false,
@@ -397,7 +440,7 @@ class MeasurementViewModel(
         }
     }
 
-    // --- ETAPA 8: Finalização da Sessão ---
+    // --- Finalização Manual da Sessão ---
 
     fun finishCurrentSession() {
         val session = _uiState.value.activeSession ?: return
@@ -438,7 +481,7 @@ class MeasurementViewModel(
         _uiState.update { it.copy(finishedSummary = null) }
     }
 
-    // --- Funções Auxiliares & Diagnóstico ---
+    // --- Diagnósticos e Permissões ---
 
     fun setViewMode(mode: ScanViewMode) {
         _uiState.update { it.copy(viewMode = mode) }
@@ -509,7 +552,7 @@ class MeasurementViewModel(
 
     fun onPermissionsDenied() {
         _uiState.update {
-            it.copy(errorMessage = "Permissões de localização e dispositivos próximos são necessárias.")
+            it.copy(errorMessage = "Permissões de localização, notificações e dispositivos próximos são necessárias.")
         }
     }
 
@@ -525,22 +568,24 @@ class MeasurementViewModel(
     override fun onCleared() {
         super.onCleared()
         locationProvider.stopLocationUpdates()
+        if (_uiState.value.isAutoMeasuring) {
+            MeasurementTrackingService.stopTracking(getApplication())
+        }
     }
 
     companion object {
         fun requiredPermissions(): Array<String> {
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                arrayOf(
-                    android.Manifest.permission.ACCESS_FINE_LOCATION,
-                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
-                    android.Manifest.permission.NEARBY_WIFI_DEVICES,
-                )
-            } else {
-                arrayOf(
-                    android.Manifest.permission.ACCESS_FINE_LOCATION,
-                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
-                )
+            val list = mutableListOf(
+                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION,
+            )
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                list.add(android.Manifest.permission.NEARBY_WIFI_DEVICES)
+                list.add(android.Manifest.permission.POST_NOTIFICATIONS)
             }
+
+            return list.toTypedArray()
         }
     }
 }
