@@ -45,6 +45,7 @@ class HeatmapViewModel(
 
     init {
         observeSessions()
+        observeSharedSelectedSsids()
     }
 
     private fun observeSessions() {
@@ -64,6 +65,22 @@ class HeatmapViewModel(
         }
     }
 
+    private fun observeSharedSelectedSsids() {
+        viewModelScope.launch {
+            HeatmapSettings.selectedSsidsFlow.collectLatest { sharedSet ->
+                if (sharedSet != null) {
+                    _uiState.update { state ->
+                        state.copy(
+                            layers = state.layers.map { layer ->
+                                layer.copy(isVisible = sharedSet.contains(layer.ssid))
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun selectSession(session: SessionEntity) {
         _uiState.update { it.copy(selectedSession = session, isLoading = true) }
         loadHeatmapData(session.id)
@@ -74,14 +91,21 @@ class HeatmapViewModel(
             repository.getMeasurementsForSessionFlow(sessionId).collectLatest { ms ->
                 val grouped = ms.groupBy { it.ssid }
                 val currentLayers = _uiState.value.layers
+                val sharedSet = HeatmapSettings.selectedSsidsFlow.value
 
                 val newLayers = grouped.map { (ssid, measurements) ->
                     val existing = currentLayers.find { it.ssid == ssid }
+                    val isVisible = if (sharedSet != null) {
+                        sharedSet.contains(ssid)
+                    } else {
+                        existing?.isVisible ?: true
+                    }
+
                     HeatmapLayerData(
                         ssid = ssid,
                         measurements = measurements,
                         opacityPercent = existing?.opacityPercent ?: 70,
-                        isVisible = existing?.isVisible ?: true,
+                        isVisible = isVisible,
                     )
                 }.sortedByDescending { it.measurements.size }
 
@@ -118,11 +142,14 @@ class HeatmapViewModel(
 
     fun toggleLayerVisibility(ssid: String) {
         _uiState.update { state ->
-            state.copy(
-                layers = state.layers.map {
-                    if (it.ssid == ssid) it.copy(isVisible = !it.isVisible) else it
-                },
-            )
+            val updatedLayers = state.layers.map {
+                if (it.ssid == ssid) it.copy(isVisible = !it.isVisible) else it
+            }
+            // Sincroniza conjunto compartilhado
+            val visibleSsids = updatedLayers.filter { it.isVisible }.map { it.ssid }.toSet()
+            HeatmapSettings.updateSelectedSsids(visibleSsids)
+
+            state.copy(layers = updatedLayers)
         }
     }
 

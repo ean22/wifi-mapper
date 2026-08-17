@@ -7,6 +7,7 @@ import com.wifimapper.data.db.AppDatabase
 import com.wifimapper.data.entity.SessionEntity
 import com.wifimapper.data.repository.SessionRepository
 import com.wifimapper.model.DbmThresholds
+import com.wifimapper.model.HeatmapSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,7 @@ class NetworksViewModel(
 
     init {
         observeSessions()
+        observeSharedSelectedSsids()
     }
 
     private fun observeSessions() {
@@ -67,6 +69,21 @@ class NetworksViewModel(
         }
     }
 
+    private fun observeSharedSelectedSsids() {
+        viewModelScope.launch {
+            HeatmapSettings.selectedSsidsFlow.collectLatest { sharedSet ->
+                if (sharedSet != null) {
+                    _uiState.update { state ->
+                        state.copy(
+                            selectedSsids = sharedSet,
+                            networks = state.networks.map { it.copy(isSelected = sharedSet.contains(it.ssid)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun selectSession(session: SessionEntity) {
         _uiState.update { it.copy(selectedSession = session) }
         loadNetworksForSession(session.id)
@@ -75,11 +92,13 @@ class NetworksViewModel(
     private fun loadNetworksForSession(sessionId: Long) {
         viewModelScope.launch {
             repository.getMeasurementsForSessionFlow(sessionId).collectLatest { ms ->
+                val sharedSet = HeatmapSettings.selectedSsidsFlow.value
+
                 val grouped = ms.groupBy { it.ssid }.map { (ssid, measurements) ->
                     val min = measurements.minOfOrNull { it.dbm } ?: -100
                     val max = measurements.maxOfOrNull { it.dbm } ?: -30
                     val bssids = measurements.mapNotNull { it.bssid }.distinct()
-                    val isSelected = _uiState.value.selectedSsids.contains(ssid) || _uiState.value.selectedSsids.isEmpty()
+                    val isSelected = sharedSet?.contains(ssid) ?: true
 
                     SsidItemState(
                         ssid = ssid,
@@ -91,16 +110,18 @@ class NetworksViewModel(
                     )
                 }.sortedByDescending { it.measurementCount }
 
-                val currentSelected = if (_uiState.value.selectedSsids.isEmpty()) {
-                    grouped.map { it.ssid }.toSet()
+                val initialSelected = if (sharedSet != null) {
+                    sharedSet.filter { s -> grouped.any { it.ssid == s } }.toSet()
                 } else {
-                    _uiState.value.selectedSsids.filter { ssid -> grouped.any { it.ssid == ssid } }.toSet()
+                    grouped.map { it.ssid }.toSet()
                 }
+
+                HeatmapSettings.updateSelectedSsids(initialSelected)
 
                 _uiState.update {
                     it.copy(
-                        networks = grouped.map { net -> net.copy(isSelected = currentSelected.contains(net.ssid)) },
-                        selectedSsids = currentSelected,
+                        networks = grouped.map { net -> net.copy(isSelected = initialSelected.contains(net.ssid)) },
+                        selectedSsids = initialSelected,
                     )
                 }
             }
@@ -115,6 +136,8 @@ class NetworksViewModel(
             current.add(ssid)
         }
 
+        HeatmapSettings.updateSelectedSsids(current)
+
         _uiState.update { state ->
             state.copy(
                 selectedSsids = current,
@@ -125,6 +148,8 @@ class NetworksViewModel(
 
     fun selectAll() {
         val all = _uiState.value.networks.map { it.ssid }.toSet()
+        HeatmapSettings.updateSelectedSsids(all)
+
         _uiState.update { state ->
             state.copy(
                 selectedSsids = all,
@@ -134,6 +159,8 @@ class NetworksViewModel(
     }
 
     fun deselectAll() {
+        HeatmapSettings.updateSelectedSsids(emptySet())
+
         _uiState.update { state ->
             state.copy(
                 selectedSsids = emptySet(),
