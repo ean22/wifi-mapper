@@ -8,6 +8,7 @@ import com.wifimapper.data.db.AppDatabase
 import com.wifimapper.data.entity.MeasurementEntity
 import com.wifimapper.data.entity.SessionEntity
 import com.wifimapper.data.repository.SessionRepository
+import com.wifimapper.model.HeatmapSettings
 import com.wifimapper.model.HeatmapVisualizationMode
 import com.wifimapper.service.JsonExporter
 import com.wifimapper.service.PdfExportConfig
@@ -33,7 +34,12 @@ data class ExportUiState(
     val measurements: List<MeasurementEntity> = emptyList(),
     val availableSsids: List<SsidSummary> = emptyList(),
     val jsonPreview: String = "",
-    val pdfConfig: PdfExportConfig = PdfExportConfig(),
+    val pdfConfig: PdfExportConfig = PdfExportConfig(
+        exportMode = PdfExportMode.ONE_PAGE_PER_NETWORK,
+        visualizationMode = HeatmapSettings.defaultVisualizationMode,
+        hexagonRadiusMeters = HeatmapSettings.hexagonRadiusMeters,
+        showHexagonLabels = HeatmapSettings.showHexagonLabels,
+    ),
     val isExportingPdf: Boolean = false,
     val isLoading: Boolean = false,
     val infoMessage: String? = null,
@@ -107,7 +113,12 @@ class ExportViewModel(
                     measurements = measurements,
                     availableSsids = summaries,
                     jsonPreview = json,
-                    pdfConfig = it.pdfConfig.copy(selectedSsids = allSsidNames),
+                    pdfConfig = it.pdfConfig.copy(
+                        selectedSsids = allSsidNames,
+                        visualizationMode = HeatmapSettings.defaultVisualizationMode,
+                        hexagonRadiusMeters = HeatmapSettings.hexagonRadiusMeters,
+                        showHexagonLabels = HeatmapSettings.showHexagonLabels,
+                    ),
                     isLoading = false,
                 )
             }
@@ -146,8 +157,24 @@ class ExportViewModel(
     }
 
     fun setPdfVisualizationMode(mode: HeatmapVisualizationMode) {
+        HeatmapSettings.defaultVisualizationMode = mode
         _uiState.update { state ->
             state.copy(pdfConfig = state.pdfConfig.copy(visualizationMode = mode))
+        }
+    }
+
+    fun setPdfHexagonRadius(radius: Double) {
+        val safe = radius.coerceIn(1.0, 20.0)
+        HeatmapSettings.hexagonRadiusMeters = safe
+        _uiState.update { state ->
+            state.copy(pdfConfig = state.pdfConfig.copy(hexagonRadiusMeters = safe))
+        }
+    }
+
+    fun togglePdfShowHexagonLabels(show: Boolean) {
+        HeatmapSettings.showHexagonLabels = show
+        _uiState.update { state ->
+            state.copy(pdfConfig = state.pdfConfig.copy(showHexagonLabels = show))
         }
     }
 
@@ -192,14 +219,10 @@ class ExportViewModel(
             _uiState.update { it.copy(isExportingPdf = true, errorMessage = null) }
             try {
                 PdfExporter.exportAndSharePdf(context, session, measurements, config)
-                _uiState.update { it.copy(isExportingPdf = false, infoMessage = "PDF gerado e enviado para compartilhamento!") }
+                _uiState.update { it.copy(isExportingPdf = false, infoMessage = "PDF com mapa de fundo gerado com sucesso!") }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isExportingPdf = false, errorMessage = "Erro ao gerar PDF: ${e.message}") }
             }
         }
-    }
-
-    fun clearMessages() {
-        _uiState.update { it.copy(infoMessage = null, errorMessage = null) }
     }
 }

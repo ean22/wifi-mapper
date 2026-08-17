@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -99,12 +100,13 @@ fun HeatmapScreen(
         }
     }
 
-    // Atualiza o overlay de heatmap sempre que as camadas, thresholds ou modo de visualização mudam
+    // Atualiza o overlay de heatmap sempre que as camadas, thresholds, modo de visualização ou labels mudam
     LaunchedEffect(
         uiState.layers,
         uiState.thresholds,
         uiState.visualizationMode,
         uiState.hexagonRadiusMeters,
+        uiState.showHexagonLabels,
     ) {
         mapView.overlays.clear()
         val heatmapOverlay = HeatmapOverlay(
@@ -112,6 +114,7 @@ fun HeatmapScreen(
             thresholds = uiState.thresholds,
             mode = uiState.visualizationMode,
             hexagonRadiusMeters = uiState.hexagonRadiusMeters,
+            showHexagonLabels = uiState.showHexagonLabels,
         )
         mapView.overlays.add(heatmapOverlay)
         mapView.invalidate()
@@ -295,7 +298,7 @@ fun HeatmapScreen(
                         }
                     }
 
-                    // Slider contextual para Grid Hexagonal com Interpolação (1m a 20m)
+                    // Opções contextuais para Grid Hexagonal com Interpolação (1m a 20m + Toggle de Legenda Interna)
                     AnimatedVisibility(visible = uiState.visualizationMode == HeatmapVisualizationMode.HEXAGON_GRID) {
                         Column(
                             modifier = Modifier
@@ -308,7 +311,7 @@ fun HeatmapScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Raio dos hexágonos (com interpolação):",
+                                    text = "Raio dos hexágonos:",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -326,6 +329,25 @@ fun HeatmapScreen(
                                 steps = 18,
                                 modifier = Modifier.height(26.dp),
                             )
+
+                            // Toggle para exibir/ocultar a legenda interna com valor de dBm
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Exibir valores internos (dBm) nos hexágonos",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Switch(
+                                    checked = uiState.showHexagonLabels,
+                                    onCheckedChange = { viewModel.toggleHexagonLabels(it) },
+                                )
+                            }
                         }
                     }
 

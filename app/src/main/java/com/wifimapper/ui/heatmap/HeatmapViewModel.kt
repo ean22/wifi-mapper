@@ -7,6 +7,7 @@ import com.wifimapper.data.db.AppDatabase
 import com.wifimapper.data.entity.SessionEntity
 import com.wifimapper.data.repository.SessionRepository
 import com.wifimapper.model.DbmThresholds
+import com.wifimapper.model.HeatmapSettings
 import com.wifimapper.model.HeatmapVisualizationMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,8 +21,9 @@ data class HeatmapUiState(
     val selectedSession: SessionEntity? = null,
     val layers: List<HeatmapLayerData> = emptyList(),
     val thresholds: DbmThresholds = DbmThresholds(),
-    val visualizationMode: HeatmapVisualizationMode = HeatmapVisualizationMode.HEATMAP_RADIAL,
-    val hexagonRadiusMeters: Double = 5.0,
+    val visualizationMode: HeatmapVisualizationMode = HeatmapSettings.defaultVisualizationMode,
+    val hexagonRadiusMeters: Double = HeatmapSettings.hexagonRadiusMeters,
+    val showHexagonLabels: Boolean = HeatmapSettings.showHexagonLabels,
     val centerLatitude: Double? = null,
     val centerLongitude: Double? = null,
     val isLoading: Boolean = false,
@@ -99,11 +101,19 @@ class HeatmapViewModel(
     }
 
     fun setVisualizationMode(mode: HeatmapVisualizationMode) {
+        HeatmapSettings.defaultVisualizationMode = mode
         _uiState.update { it.copy(visualizationMode = mode) }
     }
 
     fun setHexagonRadiusMeters(radius: Double) {
-        _uiState.update { it.copy(hexagonRadiusMeters = radius.coerceIn(1.0, 20.0)) }
+        val safe = radius.coerceIn(1.0, 20.0)
+        HeatmapSettings.hexagonRadiusMeters = safe
+        _uiState.update { it.copy(hexagonRadiusMeters = safe) }
+    }
+
+    fun toggleHexagonLabels(show: Boolean) {
+        HeatmapSettings.showHexagonLabels = show
+        _uiState.update { it.copy(showHexagonLabels = show) }
     }
 
     fun toggleLayerVisibility(ssid: String) {

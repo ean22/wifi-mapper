@@ -27,6 +27,7 @@ class HeatmapOverlay(
     private val thresholds: DbmThresholds = DbmThresholds(),
     private val mode: HeatmapVisualizationMode = HeatmapVisualizationMode.HEATMAP_RADIAL,
     private val hexagonRadiusMeters: Double = 5.0,
+    private val showHexagonLabels: Boolean = true,
 ) : Overlay() {
 
     private val screenPoint = Point()
@@ -226,27 +227,33 @@ class HeatmapOverlay(
             if (!isAnyVisible) continue
 
             // Preenche o hexágono
-            fillPaint.color = thresholds.getArgbColor(cell.avgDbm, alpha = alphaInt)
+            fillPaint.color = thresholds.getArgbColor(cell.avgDbm, alpha = if (cell.isInterpolated) (alphaInt * 0.85f).toInt() else alphaInt)
             canvas.drawPath(path, fillPaint)
 
             // Borda do hexágono
-            strokePaint.color = Color.argb(strokeAlpha, 255, 255, 255)
+            strokePaint.color = if (cell.isInterpolated) {
+                Color.argb((strokeAlpha * 0.7f).toInt(), 255, 255, 255)
+            } else {
+                Color.argb(strokeAlpha, 255, 255, 255)
+            }
             canvas.drawPath(path, strokePaint)
 
-            // Rótulo de dBm médio no centro do hexágono
-            projection.toPixels(GeoPoint(cell.centerLat, cell.centerLon), screenPoint)
-            val cx = screenPoint.x.toFloat()
-            val cy = screenPoint.y.toFloat()
+            // Rótulo de dBm médio no centro do hexágono (se habilitado)
+            if (showHexagonLabels) {
+                projection.toPixels(GeoPoint(cell.centerLat, cell.centerLon), screenPoint)
+                val cx = screenPoint.x.toFloat()
+                val cy = screenPoint.y.toFloat()
 
-            val text = "${cell.avgDbm} dBm"
-            val textY = cy + (textSize * 0.35f)
+                val text = "${cell.avgDbm} dBm"
+                val textY = cy + (textSize * 0.35f)
 
-            textOutlinePaint.alpha = (180 * alphaRatio).toInt()
-            canvas.drawText(text, cx, textY, textOutlinePaint)
+                textOutlinePaint.alpha = (180 * alphaRatio).toInt()
+                canvas.drawText(text, cx, textY, textOutlinePaint)
 
-            textPaint.color = Color.WHITE
-            textPaint.alpha = alphaInt
-            canvas.drawText(text, cx, textY, textPaint)
+                textPaint.color = Color.WHITE
+                textPaint.alpha = alphaInt
+                canvas.drawText(text, cx, textY, textPaint)
+            }
         }
     }
 

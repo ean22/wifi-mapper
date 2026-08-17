@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
@@ -91,7 +92,7 @@ fun ExportScreen(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Etapas 14, 15 e 16 — Exportação de dados brutos (JSON) e mapas com layers (PDF)",
+                text = "Exportação com mapa de fundo OpenStreetMap e relatórios em PDF/JSON",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp),
@@ -157,7 +158,7 @@ fun ExportScreen(
             }
         }
 
-        // Abas: Exportação PDF (Etapas 15-16) vs Exportação JSON (Etapa 14)
+        // Abas: Exportação PDF vs Exportação JSON
         item {
             TabRow(selectedTabIndex = selectedTabIndex) {
                 Tab(
@@ -204,7 +205,7 @@ fun ExportScreen(
         }
 
         if (selectedTabIndex == 0) {
-            // === ETAPA 15 e 16: CONFIGURAÇÃO E EXPORTAÇÃO PDF ===
+            // === CONFIGURAÇÃO E EXPORTAÇÃO PDF ===
 
             // 1. Modo de Exportação do PDF
             item {
@@ -214,34 +215,14 @@ fun ExportScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = "Modo de Exportação do PDF",
+                            text = "Modo de Estrutura do PDF",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Opção 1: Todas sobrepostas
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { viewModel.setPdfExportMode(PdfExportMode.OVERLAID_ALL_IN_ONE) }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = uiState.pdfConfig.exportMode == PdfExportMode.OVERLAID_ALL_IN_ONE,
-                                onClick = { viewModel.setPdfExportMode(PdfExportMode.OVERLAID_ALL_IN_ONE) },
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text("Um PDF com todas as layers sobrepostas", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text("Consolida a cobertura de todas as redes em um único mapa", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-
-                        // Opção 2: Página individual por rede
+                        // Opção 1: Página individual por rede (Padrão)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -256,8 +237,28 @@ fun ExportScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
-                                Text("Um PDF separado por rede (1 página por SSID)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text("Gera páginas dedicadas para análise individual de cada ponto de acesso", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Uma página separada por rede (1 SSID por página)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("Gera cada rede em sua própria página com mapa de fundo, estatísticas e legenda dedicadas", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        // Opção 2: Todas sobrepostas
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { viewModel.setPdfExportMode(PdfExportMode.OVERLAID_ALL_IN_ONE) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = uiState.pdfConfig.exportMode == PdfExportMode.OVERLAID_ALL_IN_ONE,
+                                onClick = { viewModel.setPdfExportMode(PdfExportMode.OVERLAID_ALL_IN_ONE) },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text("Um PDF com todas as redes sobrepostas no mesmo mapa", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("Consolida a cobertura global em uma única página", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -296,6 +297,51 @@ fun ExportScreen(
                             }
                         }
 
+                        // Configurações contextuais para o modo Hexágono
+                        if (uiState.pdfConfig.visualizationMode == HeatmapVisualizationMode.HEXAGON_GRID) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Raio dos hexágonos no PDF:",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text(
+                                    text = "${uiState.pdfConfig.hexagonRadiusMeters.toInt()} metros",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Slider(
+                                value = uiState.pdfConfig.hexagonRadiusMeters.toFloat(),
+                                onValueChange = { viewModel.setPdfHexagonRadius(it.toDouble()) },
+                                valueRange = 1f..20f,
+                                steps = 18,
+                                modifier = Modifier.height(26.dp),
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column {
+                                    Text("Rótulos internos nos hexágonos", style = MaterialTheme.typography.bodyMedium)
+                                    Text("Exibir os valores de dBm no centro de cada hexágono no PDF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(
+                                    checked = uiState.pdfConfig.showHexagonLabels,
+                                    onCheckedChange = { viewModel.togglePdfShowHexagonLabels(it) },
+                                )
+                            }
+                        }
+
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                         Row(
@@ -316,7 +362,7 @@ fun ExportScreen(
                 }
             }
 
-            // 3. Seleção de Redes para o PDF (Etapa 15)
+            // 3. Seleção de Redes para o PDF
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -329,7 +375,7 @@ fun ExportScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Redes para Exportar (${uiState.pdfConfig.selectedSsids.size}/${uiState.availableSsids.size})",
+                                text = "Redes Selecionadas (${uiState.pdfConfig.selectedSsids.size}/${uiState.availableSsids.size})",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -382,7 +428,7 @@ fun ExportScreen(
                 }
             }
 
-            // 4. Botão de Ação: Exportar e Compartilhar PDF (Etapa 16)
+            // 4. Botão de Ação: Exportar e Compartilhar PDF com Mapa de Fundo
             item {
                 Button(
                     onClick = { viewModel.exportAndSharePdf(context) },
@@ -401,15 +447,22 @@ fun ExportScreen(
                             color = Color.White,
                             strokeWidth = 2.dp,
                         )
-                        Text("Gerando PDF do Mapa...", fontWeight = FontWeight.Bold)
+                        Text("Gerando PDF com Mapa de Fundo...", fontWeight = FontWeight.Bold)
                     } else {
                         Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                        Text("GERAR E COMPARTILHAR PDF", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (uiState.pdfConfig.exportMode == PdfExportMode.ONE_PAGE_PER_NETWORK && uiState.pdfConfig.selectedSsids.size > 1) {
+                                "EXPORTAR ${uiState.pdfConfig.selectedSsids.size} PÁGINAS EM PDF"
+                            } else {
+                                "EXPORTAR MAPA EM PDF"
+                            },
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }
         } else {
-            // === ETAPA 14: EXPORTAÇÃO JSON ===
+            // === EXPORTAÇÃO JSON ===
 
             // Botão de Exportação JSON
             item {
