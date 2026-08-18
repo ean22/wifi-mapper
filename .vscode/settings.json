@@ -1,0 +1,12 @@
+{
+    "sqltools.connections": [
+        {
+            "previewLimit": 50,
+            "driver": "SQLite",
+            "name": "a",
+            "group": "a",
+            "database": "wifi_mapper.db"
+        }
+    ],
+    "sqltools.useNodeRuntime": true
+}
