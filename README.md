@@ -112,6 +112,10 @@ export/        # JsonExporter, PdfExporter
 ```bash
 cd "/home/eduardo-alves-nunes/Documents/wifi mapper cursor"
 ./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+ou
+
 ./gradlew installDebug   # requer dispositivo conectado
 ```
 
